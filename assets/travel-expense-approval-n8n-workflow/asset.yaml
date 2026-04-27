@@ -1,0 +1,15 @@
+apiVersion: asset.sap/v1
+kind: Asset
+
+metadata:
+  name: travel-expense-approval-n8n-workflow
+  version: 1.0.0
+
+type: n8n-workflow
+
+sourceRoot: "workflows"
+
+provides:
+  workflows:
+    - definitionFile: travel-expense-approval.n8n.json
+      name: Travel Expense Approval Workflow

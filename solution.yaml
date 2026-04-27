@@ -1,0 +1,12 @@
+apiVersion: solution.sap/v1
+kind: Solution
+
+metadata:
+  name: travel-expense-approval-workflow
+  version: 1.0.0
+  description: >
+    N8N workflow for travel expense approval. Auto-approves expenses below 50 EUR
+    and routes expenses above 50 EUR to SAP Task Center for manager approval.
+
+assets:
+  - ref: ./assets/travel-expense-approval-n8n-workflow/asset.yaml

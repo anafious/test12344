@@ -1,0 +1,660 @@
+{
+    "name": "Travel Expense Approval",
+    "description": "Handles travel expense approval requests. Receives expense submissions via webhook, evaluates the total amount against a 50 EUR threshold, automatically approves low-value expenses (< 50 EUR) and routes higher-value expenses to a manager via SAP Task Center for manual approval or rejection. Logs milestones for observability and responds to the requester with the final approval decision.",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "travel-expense-approval-d242dd99-be2e-4603-b7ab-e03bbf5546a8",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "d8c67faf-39a5-407e-97f0-7b5eed8351a0",
+            "name": "Receive Expense Submission",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2.1,
+            "position": [
+                -640,
+                0
+            ],
+            "webhookId": "d242dd99-be2e-4603-b7ab-e03bbf5546a8"
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "f1",
+                            "name": "expenseReportId",
+                            "value": "={{ $json.body.expenseReportId }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "f2",
+                            "name": "submitterId",
+                            "value": "={{ $json.body.submitterId }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "f3",
+                            "name": "submitterEmail",
+                            "value": "={{ $json.body.submitterEmail }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "f4",
+                            "name": "amount",
+                            "value": "={{ $json.body.amount }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "f5",
+                            "name": "currency",
+                            "value": "={{ $json.body.currency }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "f6",
+                            "name": "expenseReportUrl",
+                            "value": "={{ $json.body.expenseReportUrl }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "f7",
+                            "name": "managerId",
+                            "value": "={{ $json.body.managerId }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "name": "Extract Expense Data",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                -400,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M1.achieved: expense report ${item.expenseReportId} received from Concur, amount=${item.amount} EUR, submitter=${item.submitterId}`);\nreturn $input.all();"
+            },
+            "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+            "name": "Log M1 Expense Received",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                -160,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "c1",
+                            "leftValue": "={{ $json.amount }}",
+                            "rightValue": 50,
+                            "operator": {
+                                "type": "number",
+                                "operation": "lt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+            "name": "Threshold Check (50 EUR)",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.3,
+            "position": [
+                80,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M2.achieved: threshold evaluation complete for expenseId=${item.expenseReportId}, decision=auto-approve`);\nreturn $input.all();"
+            },
+            "id": "d4e5f6a7-b8c9-0123-def0-234567890123",
+            "name": "Log M2 Decision Auto-Approve",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                320,
+                -160
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "a1",
+                            "name": "status",
+                            "value": "approved",
+                            "type": "string"
+                        },
+                        {
+                            "id": "a2",
+                            "name": "message",
+                            "value": "={{ 'Your expense report ' + $json.expenseReportId + ' for ' + $json.amount + ' EUR has been automatically approved. No further action is required.' }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "a3",
+                            "name": "expenseReportId",
+                            "value": "={{ $json.expenseReportId }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "a4",
+                            "name": "submitterEmail",
+                            "value": "={{ $json.submitterEmail }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "e5f6a7b8-c9d0-1234-ef01-345678901234",
+            "name": "Set Auto-Approved",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                560,
+                -160
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M3.achieved: expense ${item.expenseReportId} auto-approved (amount < 50 EUR)`);\nreturn $input.all();"
+            },
+            "id": "f6a7b8c9-d0e1-2345-f012-456789012345",
+            "name": "Log M3 Auto-Approved",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                800,
+                -160
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M2.achieved: threshold evaluation complete for expenseId=${item.expenseReportId}, decision=route-to-manager`);\nreturn $input.all();"
+            },
+            "id": "b8c9d0e1-f2a3-4567-1234-678901234567",
+            "name": "Log M2 Decision Route to Manager",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                320,
+                160
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "sendApprovalTask",
+                "subject": "={{ 'Expense Approval Required: ' + $json.expenseReportId }}",
+                "description": "={{ 'An expense report of ' + $json.amount + ' EUR submitted by ' + $json.submitterId + ' requires your approval.\\n\\nExpense Report: ' + $json.expenseReportUrl }}",
+                "priority": "MEDIUM",
+                "recipients": {
+                    "recipientValues": [
+                        {
+                            "userId": "={{ $json.managerId }}"
+                        }
+                    ]
+                },
+                "taskDefinition": {
+                    "definitionName": "Travel Expense Approval"
+                },
+                "autoDetectCustomAttributes": true
+            },
+            "id": "c9d0e1f2-a3b4-5678-2345-789012345678",
+            "name": "SAP Task Center",
+            "type": "CUSTOM.sapTaskCenter",
+            "typeVersion": 1,
+            "position": [
+                560,
+                160
+            ],
+            "webhookId": "5c564b35-dd7b-4424-8029-675c89bc0454"
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "values": [
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.result.response }}",
+                                        "rightValue": "approved",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "Approved"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.result.response }}",
+                                        "rightValue": "rejected",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "Rejected"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "d0e1f2a3-b4c5-6789-3456-890123456789",
+            "name": "Approval Decision",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 3.4,
+            "position": [
+                800,
+                160
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "m1",
+                            "name": "status",
+                            "value": "approved",
+                            "type": "string"
+                        },
+                        {
+                            "id": "m2",
+                            "name": "message",
+                            "value": "={{ 'Your expense report ' + $('Extract Expense Data').item.json.expenseReportId + ' for ' + $('Extract Expense Data').item.json.amount + ' EUR has been approved by your manager.' }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "m3",
+                            "name": "expenseReportId",
+                            "value": "={{ $('Extract Expense Data').item.json.expenseReportId }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "m4",
+                            "name": "submitterEmail",
+                            "value": "={{ $('Extract Expense Data').item.json.submitterEmail }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "e1f2a3b4-c5d6-7890-4567-901234567890",
+            "name": "Set Manager Approved",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                1040,
+                80
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "r1",
+                            "name": "status",
+                            "value": "rejected",
+                            "type": "string"
+                        },
+                        {
+                            "id": "r2",
+                            "name": "message",
+                            "value": "={{ 'Your expense report ' + $('Extract Expense Data').item.json.expenseReportId + ' for ' + $('Extract Expense Data').item.json.amount + ' EUR has been rejected by your manager. Please review and resubmit if needed.' }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "r3",
+                            "name": "expenseReportId",
+                            "value": "={{ $('Extract Expense Data').item.json.expenseReportId }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "r4",
+                            "name": "submitterEmail",
+                            "value": "={{ $('Extract Expense Data').item.json.submitterEmail }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "f2a3b4c5-d6e7-8901-5678-012345678901",
+            "name": "Set Manager Rejected",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                1040,
+                240
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M4.achieved: Task Center task created for expenseId=${item.expenseReportId}`);\nconsole.log(`M5.achieved: manager decision recorded for expenseId=${item.expenseReportId}, decision=approved`);\nreturn $input.all();"
+            },
+            "id": "b4c5d6e7-f8a9-0123-7890-234567890123",
+            "name": "Log M4-M5 Manager Approved",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1280,
+                80
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconsole.log(`M4.achieved: Task Center task created for expenseId=${item.expenseReportId}`);\nconsole.log(`M5.achieved: manager decision recorded for expenseId=${item.expenseReportId}, decision=rejected`);\nreturn $input.all();"
+            },
+            "id": "c5d6e7f8-a9b0-1234-8901-345678901234",
+            "name": "Log M4-M5 Manager Rejected",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1280,
+                240
+            ]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ expenseReportId: $json.expenseReportId, status: $json.status, message: $json.message }) }}",
+                "options": {
+                    "responseCode": 200
+                }
+            },
+            "id": "e7f8a9b0-c1d2-3456-0123-567890123456",
+            "name": "Respond to Requester",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.5,
+            "position": [
+                1520,
+                0
+            ]
+        },
+        {
+            "parameters": {},
+            "id": "f8a9b0c1-d2e3-4567-1234-678901234567",
+            "name": "On Workflow Error",
+            "type": "n8n-nodes-base.errorTrigger",
+            "typeVersion": 1,
+            "position": [
+                -640,
+                400
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const err = $input.item.json;\nconsole.error(`WORKFLOW_ERROR: node=${err.execution?.lastNodeExecuted ?? 'unknown'}, error=${err.execution?.error?.message ?? 'unknown'}`);\nreturn $input.all();"
+            },
+            "id": "a9b0c1d2-e3f4-5678-2345-789012345678",
+            "name": "Log Workflow Error",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                -400,
+                400
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{ $vars.ERROR_ALERT_WEBHOOK_URL }}",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ alert: 'n8n Travel Expense Workflow Error', node: $json.execution.lastNodeExecuted, error: $json.execution.error.message }) }}",
+                "options": {}
+            },
+            "id": "b0c1d2e3-f4a5-6789-3456-890123456789",
+            "name": "Send Error Alert",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.4,
+            "position": [
+                -160,
+                400
+            ]
+        }
+    ],
+    "connections": {
+        "Receive Expense Submission": {
+            "main": [
+                [
+                    {
+                        "node": "Extract Expense Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Extract Expense Data": {
+            "main": [
+                [
+                    {
+                        "node": "Log M1 Expense Received",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M1 Expense Received": {
+            "main": [
+                [
+                    {
+                        "node": "Threshold Check (50 EUR)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Threshold Check (50 EUR)": {
+            "main": [
+                [
+                    {
+                        "node": "Log M2 Decision Auto-Approve",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Log M2 Decision Route to Manager",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M2 Decision Auto-Approve": {
+            "main": [
+                [
+                    {
+                        "node": "Set Auto-Approved",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Auto-Approved": {
+            "main": [
+                [
+                    {
+                        "node": "Log M3 Auto-Approved",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M3 Auto-Approved": {
+            "main": [
+                [
+                    {
+                        "node": "Respond to Requester",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M2 Decision Route to Manager": {
+            "main": [
+                [
+                    {
+                        "node": "SAP Task Center",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "SAP Task Center": {
+            "main": [
+                [
+                    {
+                        "node": "Approval Decision",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Approval Decision": {
+            "main": [
+                [
+                    {
+                        "node": "Set Manager Approved",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Set Manager Rejected",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Manager Approved": {
+            "main": [
+                [
+                    {
+                        "node": "Log M4-M5 Manager Approved",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Manager Rejected": {
+            "main": [
+                [
+                    {
+                        "node": "Log M4-M5 Manager Rejected",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M4-M5 Manager Approved": {
+            "main": [
+                [
+                    {
+                        "node": "Respond to Requester",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log M4-M5 Manager Rejected": {
+            "main": [
+                [
+                    {
+                        "node": "Respond to Requester",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "On Workflow Error": {
+            "main": [
+                [
+                    {
+                        "node": "Log Workflow Error",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log Workflow Error": {
+            "main": [
+                [
+                    {
+                        "node": "Send Error Alert",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "meta": {
+        "templateCredsSetupCompleted": true
+    },
+    "id": "bxETYrS9ECrYbsOp"
+}
